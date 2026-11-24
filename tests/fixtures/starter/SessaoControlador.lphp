@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Controllers\Auth;
+
+usar App\Controllers\Controller;
+usar Luany\Core\Http\Request;
+usar Luany\Core\Http\Response;
+
+/**
+ * Entrar e sair.
+ */
+classe SessaoControlador estende Controller
+{
+    publico funcao mostrar(): string
+    {
+        retornar vista('auth.entrar');
+    }
+
+    publico funcao entrar(Request $requisicao): Response
+    {
+        $dados = validar($requisicao->body(), [
+            'email'    => 'obrigatorio|email|max:150',
+            'password' => 'obrigatorio|texto',
+        ], '/entrar');
+
+        se (!auth()->attempt(['email' => $dados['email'], 'password' => $dados['password']])) {
+            sessao()->flash('errors', ['email' => [traduzir('entrar.erro')]]);
+            sessao()->flash('_old_input', ['email' => $dados['email']]);
+
+            retornar redirecionar('/entrar');
+        }
+
+        retornar redirecionar(auth()->intended('/painel'));
+    }
+
+    publico funcao sair(): Response
+    {
+        auth()->logout();
+        flash('success', traduzir('sair.feito'));
+
+        retornar redirecionar('/');
+    }
+}

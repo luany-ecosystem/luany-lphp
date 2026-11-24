@@ -20,6 +20,18 @@ use Luany\Lphp\Builder;
 use Luany\Lphp\CompileError;
 
 $command = $argv[1] ?? '';
+
+// lphp stdin <nome>: compila o .lphp lido do STDIN e escreve o PHP no STDOUT
+// (usado pela extensão do VS Code para o texto ainda não gravado). Erros: JSON no STDERR, saída 2.
+if ($command === 'stdin') {
+    try {
+        echo (new \Luany\Lphp\Compiler())->compile((string) stream_get_contents(STDIN), $argv[2] ?? 'stdin.lphp')->php;
+        exit(0);
+    } catch (\Luany\Lphp\CompileError $e) {
+        fwrite(STDERR, json_encode(['message' => $e->getMessage(), 'line' => $e->sourceLine], JSON_UNESCAPED_UNICODE));
+        exit(2);
+    }
+}
 $dir     = $argv[2] ?? '';
 $build   = null;
 foreach (array_slice($argv, 3) as $arg) {

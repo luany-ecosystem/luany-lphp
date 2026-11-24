@@ -1,0 +1,65 @@
+{
+  "name": "luany-lphp-poc",
+  "displayName": "Luany .lphp (prova de conceito)",
+  "description": "PHP com palavras-chave em português: autocomplete, ir para a definição, hover e erros via o PHP gerado.",
+  "version": "0.1.0",
+  "publisher": "luany",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:lphp"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "lphp",
+        "aliases": [
+          "PHP em português (.lphp)",
+          "lphp"
+        ],
+        "extensions": [
+          ".lphp"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lphp",
+        "scopeName": "source.lphp",
+        "path": "./syntaxes/lphp.tmLanguage.json",
+        "embeddedLanguages": {
+          "source.php": "php"
+        }
+      },
+      {
+        "scopeName": "lphp.keywords.injection",
+        "path": "./syntaxes/lphp.injection.json",
+        "injectTo": [
+          "source.lphp"
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "Luany .lphp",
+      "properties": {
+        "luanyLphp.phpPath": {
+          "type": "string",
+          "default": "php",
+          "description": "Executável do PHP."
+        },
+        "luanyLphp.compilerPath": {
+          "type": "string",
+          "default": "",
+          "description": "Caminho do bin/lphp (vazio: vendor/bin/lphp do projeto)."
+        }
+      }
+    }
+  }
+}

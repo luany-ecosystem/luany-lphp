@@ -1,0 +1,208 @@
+'use strict';
+
+/*
+ * .lphp in VS Code (L4 proof of concept, criterion 7).
+ *
+ * The .lphp is compiled (as you type, unsaved text included) into the
+ * sibling .php — the file the project already loads (autoload option a).
+ * Completion, go to definition, references, hover and signature help ask
+ * the PHP language server (Intelephense, Phpactor…) about that .php at the
+ * mapped position, and the results come back to the .lphp. Lines are the
+ * same in both files; map.js converts the columns both ways. Diagnostics
+ * of the generated .php are shown on the .lphp.
+ */
+
+const vscode = require('vscode');
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const { lineMap } = require('./map');
+
+const MARKER = '/* @lphp ';
+const pending = new Map();      // lphp uri → Promise (compilation in flight)
+let diagnostics;
+let output;
+
+function activate(context) {
+    output = vscode.window.createOutputChannel('Luany .lphp');
+    diagnostics = vscode.languages.createDiagnosticCollection('lphp');
+    context.subscriptions.push(output, diagnostics);
+
+    const selector = { language: 'lphp' };
+    context.subscriptions.push(
+        vscode.workspace.onDidOpenTextDocument((doc) => isLphp(doc) && compile(doc)),
+        vscode.workspace.onDidChangeTextDocument((e) => isLphp(e.document) && debounce(e.document)),
+        vscode.languages.onDidChangeDiagnostics((e) => e.uris.forEach(mirrorDiagnostics)),
+        vscode.languages.registerCompletionItemProvider(selector, { provideCompletionItems: completion }, '$', '>', ':', '\\'),
+        vscode.languages.registerDefinitionProvider(selector, { provideDefinition: (d, p) => locations('vscode.executeDefinitionProvider', d, p) }),
+        vscode.languages.registerReferenceProvider(selector, { provideReferences: (d, p) => locations('vscode.executeReferenceProvider', d, p) }),
+        vscode.languages.registerHoverProvider(selector, { provideHover: hover }),
+        vscode.languages.registerSignatureHelpProvider(selector, { provideSignatureHelp: signature }, '(', ','),
+    );
+    vscode.workspace.textDocuments.filter(isLphp).forEach(compile);
+}
+
+const isLphp = (doc) => doc.languageId === 'lphp' || doc.uri.fsPath.endsWith('.lphp');
+const phpUriOf = (lphpUri) => vscode.Uri.file(lphpUri.fsPath.replace(/\.lphp$/, '.php'));
+const lphpUriOf = (phpUri) => vscode.Uri.file(phpUri.fsPath.replace(/\.php$/, '.lphp'));
+
+// ── Compilation ────────────────────────────────────────────────────────────
+
+const timers = new Map();
+function debounce(doc) {
+    clearTimeout(timers.get(doc.uri.toString()));
+    timers.set(doc.uri.toString(), setTimeout(() => compile(doc), 150));
+}
+
+function compilerCommand(doc) {
+    const config = vscode.workspace.getConfiguration('luanyLphp');
+    const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+    const bin = config.get('compilerPath') || (folder ? path.join(folder.uri.fsPath, 'vendor', 'bin', 'lphp') : 'lphp');
+    return { php: config.get('phpPath') || 'php', bin };
+}
+
+function compile(doc) {
+    const key = doc.uri.toString();
+    const job = new Promise((resolve) => {
+        const { php, bin } = compilerCommand(doc);
+        const child = cp.execFile(php, [bin, 'stdin', path.basename(doc.uri.fsPath)], { timeout: 10000 }, (error, stdout, stderr) => {
+            if (error && error.code !== 2) {
+                output.appendLine(`[compile] ${error.message} ${stderr}`);
+                return resolve(false);
+            }
+            if (error) {
+                // Compile error: show it on the .lphp line.
+                let info = { message: stderr, line: 1 };
+                try { info = JSON.parse(stderr); } catch (_) {}
+                const line = Math.max(0, (info.line || 1) - 1);
+                diagnostics.set(doc.uri, [new vscode.Diagnostic(doc.lineAt(Math.min(line, doc.lineCount - 1)).range, info.message, vscode.DiagnosticSeverity.Error)]);
+                return resolve(false);
+            }
+            writeGenerated(doc, stdout).then(resolve, (e) => { output.appendLine(String(e)); resolve(false); });
+        });
+        child.stdin.end(doc.getText());
+    });
+    pending.set(key, job);
+    return job;
+}
+
+async function writeGenerated(doc, php) {
+    const phpUri = phpUriOf(doc.uri);
+    if (fs.existsSync(phpUri.fsPath)) {
+        const head = fs.readFileSync(phpUri.fsPath, 'utf8').slice(0, 300);
+        if (!head.includes(MARKER)) {
+            vscode.window.showWarningMessage(`${path.basename(phpUri.fsPath)} was not generated from a .lphp — it is left untouched.`);
+            return false;
+        }
+    }
+    // An open .php gets the text through the editor (the language server sees
+    // it at once); otherwise the file on disk is written.
+    const open = vscode.workspace.textDocuments.find((d) => d.uri.fsPath === phpUri.fsPath);
+    if (open) {
+        if (open.getText() !== php) {
+            const edit = new vscode.WorkspaceEdit();
+            edit.replace(phpUri, new vscode.Range(0, 0, open.lineCount, 0), php);
+            await vscode.workspace.applyEdit(edit);
+            await open.save();
+        }
+    } else {
+        fs.writeFileSync(phpUri.fsPath, php);
+        await vscode.workspace.openTextDocument(phpUri);
+    }
+    return true;
+}
+
+async function ready(doc) {
+    await (pending.get(doc.uri.toString()) || compile(doc));
+    return vscode.workspace.openTextDocument(phpUriOf(doc.uri));
+}
+
+// ── Position mapping ───────────────────────────────────────────────────────
+
+function toPhp(doc, phpDoc, position) {
+    const line = Math.min(position.line, phpDoc.lineCount - 1);
+    const m = lineMap(doc.lineAt(position.line).text, phpDoc.lineAt(line).text);
+    return new vscode.Position(line, m.toGen(position.character));
+}
+
+function rangeToLphp(lphpDoc, phpDoc, range) {
+    const back = (p) => {
+        if (p.line >= lphpDoc.lineCount) return p;
+        const m = lineMap(lphpDoc.lineAt(p.line).text, phpDoc.lineAt(p.line).text);
+        return new vscode.Position(p.line, m.toSrc(p.character));
+    };
+    return new vscode.Range(back(range.start), back(range.end));
+}
+
+/** A location in any generated .php is moved to its .lphp. */
+async function locationToLphp(uri, range) {
+    if (!uri.fsPath.endsWith('.php') || !fs.existsSync(lphpUriOf(uri).fsPath)) return { uri, range };
+    const head = fs.readFileSync(uri.fsPath, 'utf8').slice(0, 300);
+    if (!head.includes(MARKER)) return { uri, range };
+    const lphpDoc = await vscode.workspace.openTextDocument(lphpUriOf(uri));
+    const phpDoc = await vscode.workspace.openTextDocument(uri);
+    return { uri: lphpDoc.uri, range: rangeToLphp(lphpDoc, phpDoc, range) };
+}
+
+// ── Providers ──────────────────────────────────────────────────────────────
+
+async function completion(doc, position, _token, context) {
+    const phpDoc = await ready(doc);
+    const list = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', phpDoc.uri, toPhp(doc, phpDoc, position), context.triggerCharacter);
+    if (!list) return undefined;
+    for (const item of list.items) {
+        if (item.range instanceof vscode.Range) {
+            item.range = rangeToLphp(doc, phpDoc, item.range);
+        } else if (item.range) {
+            item.range = { inserting: rangeToLphp(doc, phpDoc, item.range.inserting), replacing: rangeToLphp(doc, phpDoc, item.range.replacing) };
+        }
+    }
+    return list;
+}
+
+async function locations(command, doc, position) {
+    const phpDoc = await ready(doc);
+    const result = await vscode.commands.executeCommand(command, phpDoc.uri, toPhp(doc, phpDoc, position));
+    if (!result) return undefined;
+    const mapped = [];
+    for (const r of result) {
+        const uri = r.targetUri || r.uri;
+        const range = r.targetSelectionRange || r.targetRange || r.range;
+        const loc = await locationToLphp(uri, range);
+        mapped.push(new vscode.Location(loc.uri, loc.range));
+    }
+    return mapped;
+}
+
+async function hover(doc, position) {
+    const phpDoc = await ready(doc);
+    const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', phpDoc.uri, toPhp(doc, phpDoc, position));
+    if (!hovers || hovers.length === 0) return undefined;
+    const h = hovers[0];
+    return new vscode.Hover(h.contents, h.range ? rangeToLphp(doc, phpDoc, h.range) : undefined);
+}
+
+async function signature(doc, position, _token, context) {
+    const phpDoc = await ready(doc);
+    return vscode.commands.executeCommand('vscode.executeSignatureHelpProvider', phpDoc.uri, toPhp(doc, phpDoc, position), context.triggerCharacter);
+}
+
+// ── Diagnostics of the generated .php, shown on the .lphp ──────────────────
+
+async function mirrorDiagnostics(uri) {
+    if (!uri.fsPath.endsWith('.php') || !fs.existsSync(lphpUriOf(uri).fsPath)) return;
+    const head = fs.readFileSync(uri.fsPath, 'utf8').slice(0, 300);
+    if (!head.includes(MARKER)) return;
+    const lphpDoc = await vscode.workspace.openTextDocument(lphpUriOf(uri));
+    const phpDoc = await vscode.workspace.openTextDocument(uri);
+    diagnostics.set(lphpDoc.uri, vscode.languages.getDiagnostics(uri).map((d) => {
+        const copy = new vscode.Diagnostic(rangeToLphp(lphpDoc, phpDoc, d.range), d.message, d.severity);
+        copy.source = d.source;
+        copy.code = d.code;
+        return copy;
+    }));
+}
+
+function deactivate() {}
+
+module.exports = { activate, deactivate };

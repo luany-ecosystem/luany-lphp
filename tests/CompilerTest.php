@@ -43,6 +43,18 @@ class CompilerTest extends TestCase
         $this->assertSame((string) file_get_contents(__DIR__ . '/fixtures/expected/EncomendaControlador.php'), self::withoutMarker($php));
     }
 
+    /**
+     * Criterion 1 with the starter's own SessaoControlador (luany-starter 1.0):
+     * the .lphp version compiles to the shipped file, byte for byte. The
+     * starter's test suite also passes with the compiled file in place.
+     */
+    public function test_starter_controller_compiles_to_the_shipped_file(): void
+    {
+        $php = (new Compiler())->compile((string) file_get_contents(__DIR__ . '/fixtures/starter/SessaoControlador.lphp'), 'SessaoControlador.lphp')->php;
+
+        $this->assertSame((string) file_get_contents(__DIR__ . '/fixtures/starter/SessaoControlador.expected.php'), self::withoutMarker($php));
+    }
+
     /** Criterion 1: same behaviour as the English version. */
     public function test_same_result_as_the_php_version(): void
     {

@@ -3,3 +3,4 @@ composer.lock
 .phpunit.cache/
 tests/fixtures/app/*.php
 !tests/fixtures/app/Base.php
+vscode/*.vsix
