@@ -1,0 +1,74 @@
+#!/usr/bin/env php
+<?php
+
+/*
+ * lphp compile <dir> [--build=<dir>]   compila todos os .lphp (deploy)
+ * lphp watch   <dir> [--build=<dir>]   recompila a cada gravação (desenvolvimento)
+ *
+ * Sem --build: o .php fica ao lado do .lphp (opção a). Com --build: pasta de
+ * build com classmap (opção b).
+ */
+
+foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+        break;
+    }
+}
+
+use Luany\Lphp\Builder;
+use Luany\Lphp\CompileError;
+
+$command = $argv[1] ?? '';
+$dir     = $argv[2] ?? '';
+$build   = null;
+foreach (array_slice($argv, 3) as $arg) {
+    if (str_starts_with($arg, '--build=')) {
+        $build = substr($arg, 8);
+    }
+}
+
+if (!in_array($command, ['compile', 'watch'], true) || !is_dir($dir)) {
+    fwrite(STDERR, "Utilização: lphp compile|watch <pasta> [--build=<pasta>]\n");
+    exit(1);
+}
+
+$run = function () use ($dir, $build): int {
+    $builder = new Builder();
+    try {
+        if ($build !== null) {
+            $map = $builder->toBuild($dir, $build);
+            echo '  ✓  ' . count($map) . " classe(s) em {$build}/classmap.php\n";
+        } else {
+            foreach ($builder->siblings($dir) as $file) {
+                echo "  ✓  {$file}\n";
+            }
+        }
+        return 0;
+    } catch (CompileError $e) {
+        fwrite(STDERR, "  ✗  {$e->getMessage()}\n");
+        return 1;
+    }
+};
+
+if ($command === 'compile') {
+    exit($run());
+}
+
+echo "  →  A vigiar {$dir} (Ctrl+C para parar)\n";
+$stamp = '';
+while (true) {
+    clearstatcache();
+    $now = '';
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $f) {
+        if (str_ends_with($f->getFilename(), '.lphp')) {
+            $now .= $f->getPathname() . ':' . $f->getMTime() . '|';
+        }
+    }
+    if ($now !== $stamp) {
+        $stamp = $now;
+        $run();
+    }
+    usleep(300_000);
+}

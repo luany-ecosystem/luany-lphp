@@ -1,0 +1,97 @@
+<?php
+
+namespace Loja\Controllers;
+
+usar Loja\Models\Produto;
+
+/**
+ * Um controlador "real": se, paracada, funcao, retornar, novo,
+ * tentar/capturar — e um comentário com as palavras se, novo e retornar.
+ */
+final classe EncomendaControlador estende ControladorBase implementa Resumivel
+{
+    publico constante IVA = 0.14;
+    privado apenasleitura array $itens;
+
+    publico funcao __construct(array $itens = [])
+    {
+        $this->itens = $itens;
+    }
+
+    publico estatico funcao novo(array $itens): estatico
+    {
+        retornar novo estatico($itens);
+    }
+
+    publico funcao total(): float
+    {
+        $total = 0.0;
+        paracada ($this->itens como $item) {
+            se ($item['qtd'] <= 0) {
+                continuar;
+            } senão se ($item['qtd'] > 100) {
+                lancar novo \InvalidArgumentException("Quantidade a mais: se for preciso, divida a encomenda.");
+            } SENAO {
+                $total += $item['preco'] * $item['qtd'];
+            }
+        }
+
+        retornar round($total * (1 + estatico::IVA), 2);
+    }
+
+    publico funcao estado(int $codigo): string
+    {
+        $texto = corresponder (true) {
+            $codigo === 1 => 'pago',
+            $codigo === 2 => 'enviado',
+            padrao        => 'pendente',
+        };
+
+        escolher ($codigo) {
+            caso 3:
+                $texto = 'cancelado';
+                interromper;
+            padrao:
+                interromper;
+        }
+
+        retornar $texto;
+    }
+
+    publico funcao resumo(): string
+    {
+        tentar {
+            $total = $this->total();
+        } capturar (\InvalidArgumentException $e) {
+            retornar 'erro: ' . $e->getMessage();
+        } finalmente {
+            $contados = count($this->itens);
+        }
+
+        $linhas = array_map(funcao (array $i) usar ($total): string {
+            retornar $i['nome'];
+        }, $this->itens);
+
+        $n = 0;
+        fazer {
+            $n++;
+        } enquanto ($n < 3);
+
+        $html = <<<HTML
+        <p>Total: {$total} — novo resumo, se quiser</p>
+        HTML;
+
+        retornar implode(', ', $linhas) . " | {$contados} itens | {$n} | " . trim(strip_tags($html));
+    }
+
+    publico funcao com(): bool
+    {
+        // ->novo() e chamadas com argumentos nomeados ficam intactos
+        retornar $this instanciade Resumivel && self::novo(itens: []) instanciade self;
+    }
+
+    publico funcao rebentar(): void
+    {
+        lancar novo \RuntimeException('rebentou');
+    }
+}
