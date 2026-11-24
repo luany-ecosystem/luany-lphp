@@ -141,7 +141,9 @@ final class Compiler
     private function assertValid(string $php, string $sourcePath): void
     {
         try {
-            token_get_all($php, TOKEN_PARSE);
+            // TOKEN_PARSE runs PHP's parser; only the ParseError matters.
+            $tokens = token_get_all($php, TOKEN_PARSE);
+            unset($tokens);
         } catch (\ParseError $e) {
             throw new CompileError($e->getMessage(), $sourcePath, $e->getLine());
         }
@@ -158,7 +160,16 @@ final class Compiler
             return null;
         }
         $meta = json_decode($m[1], true);
+        if (!is_array($meta)) {
+            return null;
+        }
+        foreach (['src', 'hash', 'compiler', 'words', 'php'] as $key) {
+            if (!isset($meta[$key]) || !is_string($meta[$key])) {
+                return null;
+            }
+        }
 
-        return is_array($meta) ? $meta : null;
+        /** @var array{src: string, hash: string, compiler: string, words: string, php: string} $meta */
+        return $meta;
     }
 }
