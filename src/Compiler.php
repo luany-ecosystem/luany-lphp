@@ -155,7 +155,10 @@ final class Compiler
                         return '"' . $shift['from'] . '"';
                     }
                 }
-                return $m[0];
+                // A keyword PHP expected ("function"): its Portuguese word ("funcao").
+                $word = array_search($m[1], Vocabulary::WORDS, true);
+
+                return is_string($word) ? '"' . $word . '"' : $m[0];
             }, $e->getMessage());
 
             throw new CompileError($message, $sourcePath, $e->getLine());

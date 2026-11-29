@@ -167,6 +167,7 @@ LPHP);
         } catch (CompileError $e) {
             $this->assertStringContainsString('"retornar"', $e->getMessage());
             $this->assertStringNotContainsString('"return"', $e->getMessage());
+            $this->assertStringContainsString('"funcao"', $e->getMessage(), 'the expected keyword in Portuguese too');
             $this->assertSame(3, $e->sourceLine);
         }
     }
