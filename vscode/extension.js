@@ -20,13 +20,15 @@ const { lineMap } = require('./map');
 
 const MARKER = '/* @lphp ';
 const pending = new Map();      // lphp uri → Promise (compilation in flight)
-let diagnostics;
+let diagnostics;          // errors of the generated .php, mapped to the .lphp
+let compileErrors;        // errors of the compilation itself
 let output;
 
 function activate(context) {
     output = vscode.window.createOutputChannel('Luany .lphp');
     diagnostics = vscode.languages.createDiagnosticCollection('lphp');
-    context.subscriptions.push(output, diagnostics);
+    compileErrors = vscode.languages.createDiagnosticCollection('lphp-compile');
+    context.subscriptions.push(output, diagnostics, compileErrors);
 
     const selector = { language: 'lphp' };
     context.subscriptions.push(
@@ -75,9 +77,12 @@ function compile(doc) {
                 let info = { message: stderr, line: 1 };
                 try { info = JSON.parse(stderr); } catch (_) {}
                 const line = Math.max(0, (info.line || 1) - 1);
-                diagnostics.set(doc.uri, [new vscode.Diagnostic(doc.lineAt(Math.min(line, doc.lineCount - 1)).range, info.message, vscode.DiagnosticSeverity.Error)]);
+                const d = new vscode.Diagnostic(doc.lineAt(Math.min(line, doc.lineCount - 1)).range, info.message, vscode.DiagnosticSeverity.Error);
+                d.source = 'lphp';
+                compileErrors.set(doc.uri, [d]);
                 return resolve(false);
             }
+            compileErrors.delete(doc.uri);
             writeGenerated(doc, stdout).then(resolve, (e) => { output.appendLine(String(e)); resolve(false); });
         });
         child.stdin.end(doc.getText());

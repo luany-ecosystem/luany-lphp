@@ -72,7 +72,7 @@ final class Compiler
             }
         }
 
-        $this->assertValid($out, $sourcePath);
+        $this->assertValid($out, $sourcePath, $shifts);
 
         return new Result($out, $shifts);
     }
@@ -138,14 +138,27 @@ final class Compiler
             . substr($openTag, 5);
     }
 
-    private function assertValid(string $php, string $sourcePath): void
+    /**
+     * @param array<int, list<array{column: int, from: string, to: string}>> $shifts
+     */
+    private function assertValid(string $php, string $sourcePath, array $shifts = []): void
     {
         try {
             // TOKEN_PARSE runs PHP's parser; only the ParseError matters.
             $tokens = token_get_all($php, TOKEN_PARSE);
             unset($tokens);
         } catch (\ParseError $e) {
-            throw new CompileError($e->getMessage(), $sourcePath, $e->getLine());
+            // PHP names its own keyword ("return"); show the word written in the .lphp ("retornar").
+            $message = (string) preg_replace_callback('/"([a-z_]+)"/', function (array $m) use ($shifts, $e): string {
+                foreach ($shifts[$e->getLine()] ?? [] as $shift) {
+                    if ($shift['to'] === $m[1]) {
+                        return '"' . $shift['from'] . '"';
+                    }
+                }
+                return $m[0];
+            }, $e->getMessage());
+
+            throw new CompileError($message, $sourcePath, $e->getLine());
         }
     }
 

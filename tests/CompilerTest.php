@@ -159,6 +159,18 @@ LPHP);
         }
     }
 
+    public function test_syntax_errors_name_the_portuguese_word(): void
+    {
+        try {
+            (new Compiler())->compile("<?php\nclasse A {\n    retornar \$x;\n}\n", 'a.lphp');
+            $this->fail('no error');
+        } catch (CompileError $e) {
+            $this->assertStringContainsString('"retornar"', $e->getMessage());
+            $this->assertStringNotContainsString('"return"', $e->getMessage());
+            $this->assertSame(3, $e->sourceLine);
+        }
+    }
+
     /** Criterion 6, option (a): sibling .php, cache, and no overwriting hand-written files. */
     public function test_sibling_autoload_cache_and_collision_guard(): void
     {
