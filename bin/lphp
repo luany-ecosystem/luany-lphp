@@ -36,28 +36,33 @@ if ($command === 'stdin') {
         exit(2);
     }
 }
-$dir     = $argv[2] ?? '';
+$dirs    = [];
 $build   = null;
-foreach (array_slice($argv, 3) as $arg) {
+foreach (array_slice($argv, 2) as $arg) {
     if (str_starts_with($arg, '--build=')) {
         $build = substr($arg, 8);
+    } elseif (is_dir($arg)) {
+        $dirs[] = $arg;
     }
 }
+$dir = $dirs[0] ?? '';
 
-if (!in_array($command, ['compile', 'watch'], true) || !is_dir($dir)) {
-    fwrite(STDERR, "Utilização: lphp compile|watch <pasta> [--build=<pasta>]\n");
+if (!in_array($command, ['compile', 'watch'], true) || $dirs === []) {
+    fwrite(STDERR, "Utilização: lphp compile|watch <pasta> [<pasta>…] [--build=<pasta>]\n");
     exit(1);
 }
 
-$run = function () use ($dir, $build): int {
+$run = function () use ($dirs, $build): int {
     $builder = new Builder();
     try {
-        if ($build !== null) {
-            $map = $builder->toBuild($dir, $build);
-            echo '  ✓  ' . count($map) . " classe(s) em {$build}/classmap.php\n";
-        } else {
-            foreach ($builder->siblings($dir) as $file) {
-                echo "  ✓  {$file}\n";
+        foreach ($dirs as $dir) {
+            if ($build !== null) {
+                $map = $builder->toBuild($dir, $build);
+                echo '  ✓  ' . count($map) . " classe(s) em {$build}/classmap.php\n";
+            } else {
+                foreach ($builder->siblings($dir) as $file) {
+                    echo "  ✓  {$file}\n";
+                }
             }
         }
         return 0;

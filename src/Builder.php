@@ -85,7 +85,11 @@ final class Builder
     private function sources(string $dir): array
     {
         $files = [];
-        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+        $skip = static fn (\SplFileInfo $f): bool => !($f->isDir() && in_array($f->getFilename(), ['vendor', 'node_modules', 'storage', '.git'], true));
+        $it = new \RecursiveIteratorIterator(new \RecursiveCallbackFilterIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            static fn (\SplFileInfo $f): bool => $skip($f)
+        ));
         foreach ($it as $file) {
             if ($file->isFile() && str_ends_with($file->getFilename(), '.lphp')) {
                 $files[] = $file->getPathname();
