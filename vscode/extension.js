@@ -48,6 +48,7 @@ function activate(context) {
     const decorations = new GeneratedDecorations();
     context.subscriptions.push(
         vscode.window.registerFileDecorationProvider(decorations),
+        vscode.debug.onDidChangeBreakpoints(mirrorBreakpoints),
         vscode.workspace.onDidSaveTextDocument((doc) => isLphp(doc) && decorations.refresh(phpUriOf(doc.uri))),
         vscode.workspace.onWillSaveTextDocument((e) => {
             if (e.reason === vscode.TextDocumentSaveReason.Manual && isGenerated(e.document.uri) && !writing.has(e.document.uri.fsPath)) {
@@ -84,6 +85,46 @@ class GeneratedDecorations {
 }
 
 const writing = new Set(); // .php files the extension itself is saving
+
+// ── Breakpoints: one in a .lphp is mirrored on the same line of its .php ───
+//
+// Xdebug only knows the generated .php. Lines are identical in both files,
+// so a breakpoint set in the .lphp is copied to the .php (and removed with
+// it). When it is hit, the debugger shows the .php at that line.
+
+const mirrored = new Map(); // .lphp breakpoint id → .php breakpoint
+
+function mirrorBreakpoints(event) {
+    const add = [];
+    for (const bp of event.added) {
+        if (!(bp instanceof vscode.SourceBreakpoint) || !bp.location.uri.fsPath.endsWith('.lphp')) continue;
+        const copy = new vscode.SourceBreakpoint(
+            new vscode.Location(phpUriOf(bp.location.uri), bp.location.range),
+            bp.enabled, bp.condition, bp.hitCondition, bp.logMessage,
+        );
+        mirrored.set(bp.id, copy);
+        add.push(copy);
+    }
+    const remove = [];
+    for (const bp of event.removed) {
+        const copy = mirrored.get(bp.id);
+        if (copy) {
+            remove.push(copy);
+            mirrored.delete(bp.id);
+        }
+    }
+    for (const bp of event.changed) {
+        const copy = mirrored.get(bp.id);
+        if (copy && bp instanceof vscode.SourceBreakpoint) {
+            remove.push(copy);
+            const fresh = new vscode.SourceBreakpoint(new vscode.Location(phpUriOf(bp.location.uri), bp.location.range), bp.enabled, bp.condition, bp.hitCondition, bp.logMessage);
+            mirrored.set(bp.id, fresh);
+            add.push(fresh);
+        }
+    }
+    if (remove.length) vscode.debug.removeBreakpoints(remove);
+    if (add.length) vscode.debug.addBreakpoints(add);
+}
 
 const isLphp = (doc) => doc.languageId === 'lphp' || doc.uri.fsPath.endsWith('.lphp');
 const phpUriOf = (lphpUri) => vscode.Uri.file(lphpUri.fsPath.replace(/\.lphp$/, '.php'));

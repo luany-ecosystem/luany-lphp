@@ -2,7 +2,7 @@
   "name": "luany-lphp-poc",
   "displayName": "Luany .lphp (prova de conceito)",
   "description": "PHP com palavras-chave em português: autocomplete, ir para a definição, hover e erros via o PHP gerado.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "luany",
   "license": "MIT",
   "engines": {
@@ -74,6 +74,11 @@
           "light": "disabledForeground",
           "highContrast": "disabledForeground"
         }
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "lphp"
       }
     ]
   }
