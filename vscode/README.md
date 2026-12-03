@@ -4,6 +4,6 @@ PHP com palavras-chave em português. O `.lphp` é compilado para o `.php` ao la
 
 ## No explorador
 
-- Os `.lphp` têm ícone próprio: a marca Luany com o selo "PT".
+- Os `.lphp` têm ícone próprio: a marca Luany com "PT" em laranja.
 - Os `.php` gerados ficam escondidos quando existe um `.lphp` com o mesmo nome (`files.exclude` com `"when": "$(basename).lphp"`). Continuam no disco para o PHP, o Composer e o servidor de linguagem. Não se editam à mão: são reescritos a cada gravação do `.lphp`.
 - No GitHub, `*.lphp linguist-language=PHP` no `.gitattributes` dá destaque de sintaxe de PHP aos `.lphp`.

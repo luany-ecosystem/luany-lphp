@@ -25,7 +25,11 @@ $command = $argv[1] ?? '';
 // (usado pela extensão do VS Code para o texto ainda não gravado). Erros: JSON no STDERR, saída 2.
 if ($command === 'stdin') {
     try {
-        echo (new \Luany\Lphp\Compiler())->compile((string) stream_get_contents(STDIN), $argv[2] ?? 'stdin.lphp')->php;
+        $result = (new \Luany\Lphp\Compiler())->compile((string) stream_get_contents(STDIN), $argv[2] ?? 'stdin.lphp');
+        echo $result->php;
+        if ($result->warnings !== []) {
+            fwrite(STDERR, json_encode(['warnings' => $result->warnings], JSON_UNESCAPED_UNICODE));
+        }
         exit(0);
     } catch (\Luany\Lphp\CompileError $e) {
         fwrite(STDERR, json_encode(['message' => $e->getMessage(), 'line' => $e->sourceLine], JSON_UNESCAPED_UNICODE));

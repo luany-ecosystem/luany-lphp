@@ -114,6 +114,20 @@ LPHP);
         $this->assertStringContainsString('readonly', $this->compile("<?php class A { somenteleitura int \$x; }"));
     }
 
+    public function test_construtor_is_the_constructor_and_other_magic_names_warn(): void
+    {
+        $result = (new Compiler())->compile(
+            "<?php\nclasse A estende B {\n    publico funcao __construtor() { pai(); parent::__construtor(); }\n    publico funcao __paraTexto(): string { retornar ''; }\n    publico funcao __toString(): string { retornar ''; }\n}\n",
+            'a.lphp'
+        );
+
+        $this->assertStringContainsString('public function __construct()', $result->php);
+        $this->assertStringContainsString('parent::__construct()', $result->php);
+        $this->assertCount(1, $result->warnings, '__paraTexto warns, __toString does not');
+        $this->assertSame(4, $result->warnings[0]['line']);
+        $this->assertStringContainsString('__paraTexto()', $result->warnings[0]['message']);
+    }
+
     /** Criterion 3: lines never move; errors point to the .lphp. */
     public function test_errors_point_to_the_lphp_line(): void
     {

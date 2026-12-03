@@ -82,7 +82,15 @@ function compile(doc) {
                 compileErrors.set(doc.uri, [d]);
                 return resolve(false);
             }
-            compileErrors.delete(doc.uri);
+            // Warnings (e.g. __destrutor is not a magic method) on success.
+            let warnings = [];
+            try { warnings = stderr ? (JSON.parse(stderr).warnings || []) : []; } catch (_) {}
+            compileErrors.set(doc.uri, warnings.map((w) => {
+                const line = Math.min(Math.max(0, w.line - 1), doc.lineCount - 1);
+                const d = new vscode.Diagnostic(doc.lineAt(line).range, w.message, vscode.DiagnosticSeverity.Warning);
+                d.source = 'lphp';
+                return d;
+            }));
             writeGenerated(doc, stdout).then(resolve, (e) => { output.appendLine(String(e)); resolve(false); });
         });
         child.stdin.end(doc.getText());

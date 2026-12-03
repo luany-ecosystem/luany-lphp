@@ -40,6 +40,7 @@ final class Compiler
         $line   = 1;
         $column = 1;
         $prev   = [];  // last two significant tokens (output form, lowercase)
+        $warnings = []; // list<array{line: int, message: string}>
 
         for ($i = 0; $i < $count; $i++) {
             $token = $tokens[$i];
@@ -48,7 +49,16 @@ final class Compiler
 
             if (is_array($token) && $token[0] === T_OPEN_TAG && $i === 0) {
                 $emit = $this->withMarker($text, $source, $sourcePath);
+            } elseif (is_array($token) && $token[0] === T_STRING && ($magic = Vocabulary::magic($text)) !== null) {
+                // __construtor → __construct, wherever it appears (declaration, parent::__construtor()).
+                $emit = $magic;
+                $shifts[$line][] = ['column' => $column, 'from' => $text, 'to' => $magic];
             } elseif (is_array($token) && $token[0] === T_STRING) {
+                if (str_starts_with($text, '__') && in_array($prev[0] ?? '', ['function', 'fn'], true)
+                    && !in_array(strtolower($text), Vocabulary::PHP_MAGIC, true)) {
+                    $warnings[] = ['line' => $line, 'message' => "{$text}() não é um método mágico do PHP: o PHP nunca o chama sozinho. "
+                        . 'Os métodos mágicos ficam em inglês (__toString, __get, __destruct…); o único em português é __construtor.'];
+                }
                 $keyword = Vocabulary::keyword($text);
                 if ($keyword !== null && $this->isKeywordPosition($tokens, $i, $prev)) {
                     $emit = $keyword;
@@ -74,7 +84,7 @@ final class Compiler
 
         $this->assertValid($out, $sourcePath, $shifts);
 
-        return new Result($out, $shifts);
+        return new Result($out, $shifts, $warnings);
     }
 
     /**
