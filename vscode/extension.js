@@ -42,7 +42,48 @@ function activate(context) {
         vscode.languages.registerSignatureHelpProvider(selector, { provideSignatureHelp: signature }, '(', ','),
     );
     vscode.workspace.textDocuments.filter(isLphp).forEach(compile);
+
+    // Generated .php files stay visible (the PHP language server must index
+    // them) but are marked, and saving a hand edit to one gets a warning.
+    const decorations = new GeneratedDecorations();
+    context.subscriptions.push(
+        vscode.window.registerFileDecorationProvider(decorations),
+        vscode.workspace.onDidSaveTextDocument((doc) => isLphp(doc) && decorations.refresh(phpUriOf(doc.uri))),
+        vscode.workspace.onWillSaveTextDocument((e) => {
+            if (e.reason === vscode.TextDocumentSaveReason.Manual && isGenerated(e.document.uri) && !writing.has(e.document.uri.fsPath)) {
+                vscode.window.showWarningMessage(
+                    `${path.basename(e.document.uri.fsPath)} é gerado a partir de ${path.basename(lphpUriOf(e.document.uri).fsPath)}: as alterações perdem-se na próxima compilação. Edite o .lphp.`
+                );
+            }
+        }),
+    );
 }
+
+/** A .php next to a .lphp, carrying the compiler's marker. */
+function isGenerated(uri) {
+    if (!uri.fsPath.endsWith('.php') || !fs.existsSync(lphpUriOf(uri).fsPath)) return false;
+    try {
+        return fs.readFileSync(uri.fsPath, 'utf8').slice(0, 300).includes(MARKER);
+    } catch (_) {
+        return false;
+    }
+}
+
+class GeneratedDecorations {
+    constructor() {
+        this.emitter = new vscode.EventEmitter();
+        this.onDidChangeFileDecorations = this.emitter.event;
+    }
+    provideFileDecoration(uri) {
+        if (!isGenerated(uri)) return undefined;
+        return new vscode.FileDecoration('G', `Gerado a partir de ${path.basename(lphpUriOf(uri).fsPath)} — não editar`, new vscode.ThemeColor('luanyLphp.generatedForeground'));
+    }
+    refresh(uri) {
+        this.emitter.fire(uri);
+    }
+}
+
+const writing = new Set(); // .php files the extension itself is saving
 
 const isLphp = (doc) => doc.languageId === 'lphp' || doc.uri.fsPath.endsWith('.lphp');
 const phpUriOf = (lphpUri) => vscode.Uri.file(lphpUri.fsPath.replace(/\.lphp$/, '.php'));
@@ -116,7 +157,8 @@ async function writeGenerated(doc, php) {
             const edit = new vscode.WorkspaceEdit();
             edit.replace(phpUri, new vscode.Range(0, 0, open.lineCount, 0), php);
             await vscode.workspace.applyEdit(edit);
-            await open.save();
+            writing.add(phpUri.fsPath);
+            try { await open.save(); } finally { writing.delete(phpUri.fsPath); }
         }
     } else {
         fs.writeFileSync(phpUri.fsPath, php);
