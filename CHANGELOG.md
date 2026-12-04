@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [0.1.0] — 2026-12-04
 
 ### Added
 - First release, **experimental** ("Luany em Português", layer L4 — teaching mode):
