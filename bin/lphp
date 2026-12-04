@@ -52,6 +52,20 @@ if (!in_array($command, ['compile', 'watch'], true) || $dirs === []) {
     exit(1);
 }
 
+if ($command === 'compile' && in_array('--check', $argv, true)) {
+    $stale = [];
+    foreach ($dirs as $d) {
+        array_push($stale, ...(new Builder())->stale($d));
+    }
+    foreach ($stale as $file) {
+        fwrite(STDERR, "  ✗  {$file}: o .php gerado está desatualizado ou em falta — corra luany compilar\n");
+    }
+    if ($stale === []) {
+        echo "  ✓  Todos os .php gerados estão atualizados.\n";
+    }
+    exit($stale === [] ? 0 : 1);
+}
+
 $run = function () use ($dirs, $build): int {
     $builder = new Builder();
     try {

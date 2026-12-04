@@ -197,10 +197,28 @@ LPHP);
         file_put_contents($this->tmp . '/A.lphp', "<?php\nclasse A { publico int \$x = 1; }\n");
         $this->assertCount(1, $builder->siblings($this->tmp), 'changed: recompiled');
 
+        file_put_contents($this->tmp . '/E.php', '');
+        file_put_contents($this->tmp . '/E.lphp', "<?php\nclasse E {}\n");
+        $builder->siblings($this->tmp);
+        $this->assertStringContainsString('class E', (string) file_get_contents($this->tmp . '/E.php'), 'an empty .php is regenerated');
+
         file_put_contents($this->tmp . '/B.php', "<?php class B {}\n");
         file_put_contents($this->tmp . '/B.lphp', "<?php\nclasse B {}\n");
         $this->expectException(CompileError::class);
         $builder->siblings($this->tmp);
+    }
+
+    public function test_check_mode_finds_stale_files_without_writing(): void
+    {
+        file_put_contents($this->tmp . '/A.lphp', "<?php\nclasse A {}\n");
+        $builder = new Builder();
+
+        $this->assertSame([$this->tmp . '/A.lphp'], $builder->stale($this->tmp), 'missing .php');
+        $this->assertFileDoesNotExist($this->tmp . '/A.php');
+        $builder->siblings($this->tmp);
+        $this->assertSame([], $builder->stale($this->tmp));
+        file_put_contents($this->tmp . '/A.lphp', "<?php\nclasse A { publico int \$x = 1; }\n");
+        $this->assertCount(1, $builder->stale($this->tmp), 'changed .lphp');
     }
 
     /** Criterion 6, option (b): build directory + classmap. */

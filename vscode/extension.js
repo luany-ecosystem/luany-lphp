@@ -42,6 +42,7 @@ function activate(context) {
         vscode.languages.registerSignatureHelpProvider(selector, { provideSignatureHelp: signature }, '(', ','),
     );
     vscode.workspace.textDocuments.filter(isLphp).forEach(compile);
+    enableNesting();
 
     // Generated .php files stay visible (the PHP language server must index
     // them) but are marked, and saving a hand edit to one gets a warning.
@@ -58,6 +59,27 @@ function activate(context) {
             }
         }),
     );
+}
+
+/**
+ * Explorer: show each generated .php nested under its .lphp. Set in the
+ * project's .vscode/settings.json (never in the user's global settings),
+ * once, and only when the project has .lphp files. Purely visual: the
+ * .php stays where PHP, Composer, the language server and Xdebug need it.
+ */
+async function enableNesting() {
+    const files = await vscode.workspace.findFiles('**/*.lphp', '**/{vendor,node_modules}/**', 1);
+    if (files.length === 0 || !vscode.workspace.workspaceFolders) return;
+
+    const config = vscode.workspace.getConfiguration('explorer.fileNesting');
+    const patterns = { ...(config.inspect('patterns').workspaceValue || {}) };
+    const enabled = config.inspect('enabled').workspaceValue;
+    if (enabled === true && patterns['*.lphp']) return;
+
+    patterns['*.lphp'] = patterns['*.lphp'] || '${capture}.php';
+    await config.update('enabled', true, vscode.ConfigurationTarget.Workspace);
+    await config.update('patterns', patterns, vscode.ConfigurationTarget.Workspace);
+    output.appendLine('[nesting] .vscode/settings.json: generated .php files are nested under their .lphp');
 }
 
 /** A .php next to a .lphp, carrying the compiler's marker. */
@@ -182,6 +204,10 @@ function compile(doc) {
 }
 
 async function writeGenerated(doc, php) {
+    if (!php || !php.startsWith('<?php')) {
+        output.appendLine(`[compile] empty or invalid output for ${doc.uri.fsPath} — the .php was not touched`);
+        return false;
+    }
     const phpUri = phpUriOf(doc.uri);
     if (fs.existsSync(phpUri.fsPath)) {
         const head = fs.readFileSync(phpUri.fsPath, 'utf8').slice(0, 300);

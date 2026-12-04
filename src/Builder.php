@@ -11,13 +11,44 @@ namespace Luany\Lphp;
  *       the source tree only holds .lphp files.
  *
  * Writes are atomic (temp file + rename); an unchanged source is not
- * recompiled (the marker holds the source hash, compiler, vocabulary and
- * PHP versions). A hand-written .php is never overwritten.
+ * recompiled (the marker holds the source hash and the compiler and
+ * vocabulary versions; the PHP version is recorded but does not change the
+ * output, so it does not force a recompile). A hand-written .php is never overwritten.
  */
 final class Builder
 {
     public function __construct(private Compiler $compiler = new Compiler())
     {
+    }
+
+    /**
+     * The .lphp files whose sibling .php is missing or out of date — nothing
+     * is written (for CI: fail when someone forgot to compile).
+     *
+     * @return list<string>
+     */
+    public function stale(string $dir): array
+    {
+        $stale = [];
+        foreach ($this->sources($dir) as $lphp) {
+            $php = substr($lphp, 0, -5) . '.php';
+            if (!is_file($php) || !$this->isUpToDate((string) file_get_contents($lphp), (string) file_get_contents($php, false, null, 0, 512))) {
+                $stale[] = $lphp;
+            }
+        }
+
+        return $stale;
+    }
+
+    /** True when $phpHead (the start of a generated file) matches $source. */
+    private function isUpToDate(string $source, string $phpHead): bool
+    {
+        $meta = Compiler::markerOf($phpHead);
+
+        return $meta !== null
+            && $meta['hash'] === substr(hash('sha256', $source), 0, 16)
+            && $meta['compiler'] === Compiler::VERSION
+            && $meta['words'] === Vocabulary::signature();
     }
 
     /** @return list<string> compiled .lphp files (skipped ones are not listed) */
@@ -60,15 +91,13 @@ final class Builder
     {
         $source = (string) file_get_contents($lphp);
 
-        if (is_file($php)) {
+        // An empty .php next to the .lphp (an interrupted write) is regenerated.
+        if (is_file($php) && filesize($php) > 0) {
             $meta = Compiler::markerOf((string) file_get_contents($php, false, null, 0, 512));
             if ($meta === null) {
                 throw new CompileError("{$php} exists and was not generated from a .lphp — refusing to overwrite it", $lphp, 1);
             }
-            if ($meta['hash'] === substr(hash('sha256', $source), 0, 16)
-                && $meta['compiler'] === Compiler::VERSION
-                && $meta['words'] === Vocabulary::signature()
-                && $meta['php'] === PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION) {
+            if ($this->isUpToDate($source, (string) file_get_contents($php, false, null, 0, 512))) {
                 return false;
             }
         }
