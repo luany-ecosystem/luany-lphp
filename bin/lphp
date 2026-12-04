@@ -21,6 +21,19 @@ use Luany\Lphp\CompileError;
 
 $command = $argv[1] ?? '';
 
+// lphp hook [<pasta do projeto>]: instala o pre-commit que recusa .php gerados desatualizados.
+if ($command === 'hook') {
+    $root  = $argv[2] ?? getcwd();
+    $state = \Luany\Lphp\Hook::install((string) $root);
+    echo [
+        'installed' => "  ✓  Hook de pre-commit instalado (.git/hooks/pre-commit)\n",
+        'updated'   => "  ✓  Hook de pre-commit atualizado\n",
+        'unchanged' => "  ✓  Hook de pre-commit já instalado\n",
+        'no-git'    => "  →  Não é um repositório git: hook não instalado\n",
+    ][$state];
+    exit(0);
+}
+
 // lphp stdin <nome>: compila o .lphp lido do STDIN e escreve o PHP no STDOUT
 // (usado pela extensão do VS Code para o texto ainda não gravado). Erros: JSON no STDERR, saída 2.
 if ($command === 'stdin') {
@@ -58,7 +71,7 @@ if ($command === 'compile' && in_array('--check', $argv, true)) {
         array_push($stale, ...(new Builder())->stale($d));
     }
     foreach ($stale as $file) {
-        fwrite(STDERR, "  ✗  {$file}: o .php gerado está desatualizado ou em falta — corra luany compilar\n");
+        fwrite(STDERR, "  ✗  {$file}: o .php gerado está desatualizado, vazio ou em falta — corra luany compilar\n");
     }
     if ($stale === []) {
         echo "  ✓  Todos os .php gerados estão atualizados.\n";

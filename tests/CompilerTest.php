@@ -221,6 +221,30 @@ LPHP);
         $this->assertCount(1, $builder->stale($this->tmp), 'changed .lphp');
     }
 
+    public function test_check_treats_an_empty_php_as_stale(): void
+    {
+        file_put_contents($this->tmp . '/A.lphp', "<?php\nclasse A {}\n");
+        file_put_contents($this->tmp . '/A.php', '');
+
+        $this->assertSame([$this->tmp . '/A.lphp'], (new Builder())->stale($this->tmp));
+    }
+
+    public function test_pre_commit_hook_is_installed_once_and_keeps_an_existing_hook(): void
+    {
+        $this->assertSame('no-git', \Luany\Lphp\Hook::install($this->tmp));
+
+        mkdir($this->tmp . '/.git/hooks', 0777, true);
+        file_put_contents($this->tmp . '/.git/hooks/pre-commit', "#!/bin/sh\nnpm test\n");
+
+        $this->assertSame('installed', \Luany\Lphp\Hook::install($this->tmp));
+        $this->assertSame('unchanged', \Luany\Lphp\Hook::install($this->tmp));
+
+        $hook = (string) file_get_contents($this->tmp . '/.git/hooks/pre-commit');
+        $this->assertStringContainsString('npm test', $hook, 'the existing hook is kept');
+        $this->assertSame(1, substr_count($hook, \Luany\Lphp\Hook::BEGIN));
+        $this->assertStringContainsString('compile --check .', $hook);
+    }
+
     /** Criterion 6, option (b): build directory + classmap. */
     public function test_build_directory_classmap(): void
     {
