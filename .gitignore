@@ -1,6 +1,6 @@
 /vendor/
 composer.lock
 .phpunit.cache/
+.phpunit.result.cache
 tests/fixtures/app/*.php
 !tests/fixtures/app/Base.php
-vscode/*.vsix

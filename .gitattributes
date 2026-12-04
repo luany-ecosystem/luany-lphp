@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.lphp text eol=lf linguist-language=PHP
+
+/tests          export-ignore
+/.github        export-ignore
+/phpunit.xml    export-ignore
+/phpstan.neon   export-ignore

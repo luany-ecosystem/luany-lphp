@@ -1,8 +1,18 @@
 {
     "name": "luany/lphp",
-    "description": "Prova de conceito da L4: PHP com palavras-chave em português (.lphp), compilado para PHP.",
+    "description": "Luany em Português (L4, experimental): PHP com palavras-chave em português (.lphp), compilado para o .php ao lado.",
     "type": "library",
     "license": "MIT",
+    "authors": [
+        {
+            "name": "António Ambrósio Ngola",
+            "email": "antoniongola.dev@gmail.com",
+            "homepage": "https://github.com/luany-ecosystem",
+            "role": "Lead Engineer"
+        }
+    ],
+    "keywords": ["php", "luany", "portugues", "portuguese", "compiler", "lphp", "education"],
+    "homepage": "https://github.com/luany-ecosystem/luany-lphp",
     "require": {
         "php": ">=8.2",
         "ext-mbstring": "*"
@@ -17,5 +27,9 @@
     "autoload-dev": {
         "psr-4": { "Luany\\Lphp\\Tests\\": "tests/" }
     },
-    "bin": ["bin/lphp"]
+    "bin": ["bin/lphp"],
+    "config": {
+        "optimize-autoloader": true
+    },
+    "minimum-stability": "stable"
 }
