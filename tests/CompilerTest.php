@@ -221,6 +221,26 @@ LPHP);
         $this->assertCount(1, $builder->stale($this->tmp), 'changed .lphp');
     }
 
+    public function test_a_hand_edited_generated_php_is_stale_and_gets_replaced(): void
+    {
+        file_put_contents($this->tmp . '/A.lphp', "<?php\nclasse A { publico funcao x(): int { retornar 1; } }\n");
+        $builder = new Builder();
+        $builder->siblings($this->tmp);
+        $generated = (string) file_get_contents($this->tmp . '/A.php');
+
+        file_put_contents($this->tmp . '/A.php', str_replace('return 1;', 'return 2;', $generated));
+        $this->assertSame([$this->tmp . '/A.lphp'], $builder->stale($this->tmp), 'edited body, same marker');
+
+        $this->assertSame([$this->tmp . '/A.lphp'], $builder->siblings($this->tmp), 'recompiled');
+        $this->assertSame($generated, file_get_contents($this->tmp . '/A.php'), 'the hand edit is gone');
+        $this->assertSame([], $builder->stale($this->tmp));
+
+        // Only the PHP version in the marker differs (another machine): still up to date.
+        file_put_contents($this->tmp . '/A.php', preg_replace('/"php":"[0-9.]+"/', '"php":"7.0"', $generated));
+        $this->assertSame([], $builder->stale($this->tmp));
+        $this->assertSame([], $builder->siblings($this->tmp));
+    }
+
     public function test_check_treats_an_empty_php_as_stale(): void
     {
         file_put_contents($this->tmp . '/A.lphp', "<?php\nclasse A {}\n");
