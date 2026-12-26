@@ -1,5 +1,9 @@
 # luany/lphp — PHP em português (experimental)
 
+[![Packagist](https://img.shields.io/packagist/v/luany/lphp)](https://packagist.org/packages/luany/lphp) [![CI](https://github.com/luany-ecosystem/luany-lphp/actions/workflows/ci.yml/badge.svg)](https://github.com/luany-ecosystem/luany-lphp/actions/workflows/ci.yml) [![PHP](https://img.shields.io/packagist/dependency-v/luany/lphp/php)](https://packagist.org/packages/luany/lphp) [![License](https://img.shields.io/packagist/l/luany/lphp)](LICENSE)
+
+**Documentação:** [docs.luany.dev](https://docs.luany.dev/pt) (português · English)
+
 > **Experimental (0.x).** É a camada L4 do "Luany em Português": um modo de ensino e aprendizagem. O vocabulário ainda pode crescer; a L4 só passa a oficial com a extensão do VS Code integrada e o guia escrito.
 
 **O essencial, antes de tudo:**
