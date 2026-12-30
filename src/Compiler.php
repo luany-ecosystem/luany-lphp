@@ -14,15 +14,19 @@ namespace Luany\Lphp;
  * Context rules: never translated after -> ?-> :: or as, nor before ::
  * (a class name — except estatico::), nor as the name declared by function /
  * const / class / interface / trait / enum / namespace, nor as a named
- * argument (novo: 1).
+ * argument (novo: 1) or an enum case (caso Novo;).
  */
 final class Compiler
 {
+    /** Changes when valid sources compile to something else: every .php is then compiled again. */
     public const VERSION = '0.1.0';
     public const MARKER  = '@lphp';
 
     /** After these (translated) tokens a word is a name, not a keyword. */
     private const NAME_CONTEXT = ['->', '?->', '::', 'as', 'function', 'fn', 'const', 'class', 'interface', 'trait', 'enum', 'namespace', 'goto'];
+
+    /** What $prev holds for a member name: it says nothing about the next word. */
+    private const NAME = '(name)';
 
     /**
      * @throws CompileError when the source does not start with <?php or the result is not valid PHP
@@ -69,7 +73,9 @@ final class Compiler
             $out .= $emit;
 
             if (!(is_array($token) && in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true))) {
-                $prev = [strtolower($emit), $prev[0] ?? ''];
+                // $x->class and Foo::class are names there, not the keyword.
+                $isName = in_array($prev[0] ?? '', ['->', '?->', '::'], true);
+                $prev   = [$isName ? self::NAME : strtolower($emit), $prev[0] ?? ''];
             }
 
             // Position in the source (for the editor's column map).
@@ -95,6 +101,13 @@ final class Compiler
     {
         $before = $prev[0] ?? '';
 
+        $next   = $this->nextSignificant($tokens, $i);
+
+        // novo classe estende X: an anonymous class has no name. After a real
+        // name comes "{", "extends" or "implements", never another name.
+        if ($before === 'class' && in_array(Vocabulary::keyword((string) $tokens[$i][1]), ['extends', 'implements'], true)) {
+            return $next !== '{' && !in_array(Vocabulary::keyword($next) ?? strtolower($next), ['extends', 'implements'], true);
+        }
         if (in_array($before, self::NAME_CONTEXT, true)) {
             return false;
         }
@@ -102,7 +115,10 @@ final class Compiler
         if ($before === '&' && in_array($prev[1] ?? '', ['function', 'fn'], true)) {
             return false;
         }
-        $next = $this->nextSignificant($tokens, $i);
+        // enum: caso Novo; caso Pago = 'pago';
+        if ($before === 'case' && in_array($next, [';', '='], true)) {
+            return false;
+        }
 
         // Classe::novo() — a word before :: is a class name; only estatico::
         // (static::) is a keyword there.

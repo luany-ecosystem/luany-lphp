@@ -1,6 +1,6 @@
 {
     "name": "luany/lphp",
-    "description": "Luany em Português (L4, experimental): PHP com palavras-chave em português (.lphp), compilado para o .php ao lado.",
+    "description": "PHP em português: PHP com palavras-chave em português (.lphp), compilado para o .php ao lado.",
     "type": "library",
     "license": "MIT",
     "authors": [

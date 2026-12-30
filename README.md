@@ -1,6 +1,6 @@
-# luany/lphp — PHP em português (experimental)
+# luany/lphp — PHP em português
 
-> **Experimental (0.x).** É a camada L4 do "Luany em Português": um modo de ensino e aprendizagem. O vocabulário ainda pode crescer; a L4 só passa a oficial com a extensão do VS Code integrada e o guia escrito.
+Faz parte do "Luany em Português". Na versão 1.x, nenhuma palavra do vocabulário é retirada nem muda de significado. Uma palavra nova só entra numa versão menor (1.1, 1.2…), com aviso no CHANGELOG, porque passa a ser reservada.
 
 **O essencial, antes de tudo:**
 
@@ -50,7 +50,7 @@ vendor/bin/lphp hook                        # instala o pre-commit
 - O compilador lê o `.lphp` com o tokenizer do próprio PHP (`token_get_all`) e troca só as palavras portuguesas pela palavra-chave do PHP. Strings, comentários, heredocs e palavras-chave inglesas ficam intactos — o inglês continua válido dentro de um `.lphp`.
 - **Nenhuma linha muda de sítio:** os erros do PHP, o PHPStan e o Xdebug apontam para a mesma linha do `.lphp`. As mensagens de compilação usam as palavras escritas (`unexpected token "retornar", expecting "funcao"`).
 - Maiúsculas e acentos não contam: `senão`, `SENAO` e `senao` são a mesma palavra.
-- **Nunca se traduz** depois de `->`, `?->`, `::` ou `como`, antes de `::` (um nome de classe — exceto `estatico::`, que é `static::`), como nome declarado por `funcao`, `constante`, `classe`… nem como argumento nomeado (`f(novo: 1)`).
+- **Nunca se traduz** depois de `->`, `?->`, `::` ou `como`, antes de `::` (um nome de classe — exceto `estatico::`, que é `static::`), como nome declarado por `funcao`, `constante`, `classe`… como caso de um `enum` (`caso Novo;`), nem como argumento nomeado (`f(novo: 1)`).
 - As palavras do vocabulário passam a ser **reservadas** dentro de um `.lphp`.
 
 ## Vocabulário
@@ -86,4 +86,4 @@ MIT
 
 ---
 
-**English:** `luany/lphp` compiles `.lphp` files (PHP with Portuguese keywords) into the `.php` file next to them, token by token, keeping every line in place. The generated `.php` is committed and never edited by hand; a pre-commit hook refuses commits with an outdated, empty or missing one. Experimental (0.x).
+**English:** `luany/lphp` compiles `.lphp` files (PHP with Portuguese keywords) into the `.php` file next to them, token by token, keeping every line in place. The generated `.php` is committed and never edited by hand; a pre-commit hook refuses commits with an outdated, empty or missing one.
