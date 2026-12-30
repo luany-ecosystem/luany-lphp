@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [1.0.0] — 2026-12-30
 
 First stable version. Within 1.x no word of the vocabulary is removed or changes its meaning; a new word comes only in a minor version, because it becomes reserved. Projects with `"luany/lphp": "^0.1"` need `composer require luany/lphp:^1.0`.
 
