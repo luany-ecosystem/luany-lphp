@@ -1,5 +1,7 @@
 # luany/lphp — PHP em português
 
+> **Só para o Luany 1.x.** Este pacote funciona com o Luany 1.x e está completo: recebe correções, mas não novas funcionalidades. O Luany 2.0 não o usa. Um projeto com ficheiros `.lphp` fica na 1.x.
+
 Faz parte do "Luany em Português". Na versão 1.x, nenhuma palavra do vocabulário é retirada nem muda de significado. Uma palavra nova só entra numa versão menor (1.1, 1.2…), com aviso no CHANGELOG, porque passa a ser reservada.
 
 **O essencial, antes de tudo:**
