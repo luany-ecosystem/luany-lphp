@@ -6,6 +6,7 @@ use Luany\Lphp\Builder;
 use Luany\Lphp\CompileError;
 use Luany\Lphp\Compiler;
 use Luany\Lphp\Errors;
+use Luany\Lphp\Vocabulary;
 use PHPUnit\Framework\TestCase;
 
 class CompilerTest extends TestCase
@@ -100,6 +101,83 @@ LPHP);
     }
 
     /** Criterion 9 and the English-still-works rule. */
+    public function test_an_anonymous_class_such_as_a_migration(): void
+    {
+        $php = $this->compile("<?php\nretornar novo classe estende Migration implementa A {\n};\n\$x = novo classe implementa A {};\n\$y = novo #[B] classe(1) estende C {};");
+        $this->assertStringContainsString('return new class extends Migration implements A {', $php);
+        $this->assertStringContainsString('new class implements A {}', $php);
+        $this->assertStringContainsString('new #[B] class(1) extends C {}', $php);
+        $this->assertStringContainsString('class Estende {}', $this->compile("<?php\nclasse Estende {}"));
+        $this->assertStringContainsString('class Estende extends B {}', $this->compile("<?php\nclasse Estende estende B {}"));
+    }
+
+    /** Taken as an alias, "como protegido" would leave the method public. */
+    public function test_a_trait_method_changes_its_visibility(): void
+    {
+        foreach (['publico' => 'public', 'Protegido' => 'protected', 'privado' => 'private'] as $word => $keyword) {
+            $php = $this->compile("<?php\nclasse A { usar T { segredo como {$word}; T::outro como {$word} novo; } }");
+            $this->assertStringContainsString("use T { segredo as {$keyword}; T::outro as {$keyword} novo; }", $php);
+        }
+        eval(substr($this->compile("<?php\ntrait LphpT { publico funcao segredo() {} }\nclasse LphpA { usar LphpT { segredo como protegido; } }"), 5));
+        $this->assertTrue((new \ReflectionMethod('LphpA', 'segredo'))->isProtected());
+        $this->assertFalse(method_exists('LphpA', 'protegido'));
+
+        $this->expectException(CompileError::class); // seen, not silent
+        $this->compile("<?php\nusar App\\X como Privado;");
+    }
+
+    public function test_a_keyword_after_a_member_with_the_name_of_a_keyword(): void
+    {
+        $php = $this->compile("<?php\nse (\$no->class instanciade Nome) {}\nparacada (\$a->as como \$b) {}\n\$c = \$d->function ?? novo E();\nescrever F::class; retornar;");
+        $this->assertStringContainsString('if ($no->class instanceof Nome)', $php);
+        $this->assertStringContainsString('foreach ($a->as as $b)', $php);
+        $this->assertStringContainsString('$d->function ?? new E()', $php);
+        $this->assertStringContainsString('echo F::class; return;', $php);
+        $this->assertStringContainsString('as static::$x)', $this->compile("<?php\nparacada (\$a como estatico::\$x) {}"));
+    }
+
+    public function test_the_cases_of_an_enum_may_be_words_of_the_vocabulary(): void
+    {
+        $php = $this->compile("<?php\nenum Estado: string { caso Novo = 'n'; caso Privado = 'p'; }\nenum Cor { caso Padrao; }\nescolher (\$x) { caso Estado::Novo: interromper; caso novo A(): interromper; padrao: }");
+        foreach (["case Novo = 'n';", "case Privado = 'p';", 'case Padrao;', 'case Estado::Novo: break;', 'case new A(): break;', 'default:'] as $part) {
+            $this->assertStringContainsString($part, $php);
+        }
+    }
+
+    /** Real PHP, written with every Portuguese word, compiles back to itself. */
+    public function test_real_php_makes_the_round_trip(): void
+    {
+        $portuguese = [];
+        foreach (Vocabulary::WORDS as $word => $keyword) {
+            $portuguese[$keyword] ??= $word;
+        }
+        $keywords = array_map(static fn (string $k): int => constant('T_' . strtoupper($k)), array_keys($portuguese));
+        $root     = dirname(__DIR__);
+        $files    = 0;
+        foreach (["{$root}/src", "{$root}/vendor/nikic/php-parser/lib", "{$root}/vendor/phpunit/phpunit/src"] as $directory) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)) as $file) {
+                $source = (string) file_get_contents((string) $file);
+                if (!str_ends_with((string) $file, '.php') || !str_starts_with($source, '<?php')) {
+                    continue;
+                }
+                $written  = '';
+                $reserved = false;
+                $before   = '';
+                foreach (token_get_all($source, TOKEN_PARSE) as $token) {
+                    [$id, $text] = is_array($token) ? $token : [0, $token];
+                    $reserved = $reserved || ($id === T_STRING && Vocabulary::keyword($text) !== null);
+                    $written .= in_array($id, $keywords, true) && $before !== '::' && strtolower($text) === $text ? $portuguese[$text] : $text;
+                    $before   = $text;
+                }
+                if (!$reserved) {
+                    $this->assertSame($source, self::withoutMarker($this->compile($written)), (string) $file);
+                    $files++;
+                }
+            }
+        }
+        $this->assertGreaterThan(300, $files);
+    }
+
     public function test_case_accents_variants_and_english_keywords(): void
     {
         $expected = $this->compile("<?php\nif (\$a) { return 1; } else { return 2; }\n");

@@ -6,6 +6,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+First stable version. Within 1.x no word of the vocabulary is removed or changes its meaning; a new word comes only in a minor version, because it becomes reserved. Projects with `"luany/lphp": "^0.1"` need `composer require luany/lphp:^1.0`.
+
+### Fixed
+- **An anonymous class did not compile**: `retornar novo classe estende Migration`, the form of every migration.
+- A keyword after a member whose name is a PHP keyword did not compile: `$no->class instanciade Nome`, `paracada ($a->as como $b)`.
+- **`usar T { segredo como protegido; }` left the method public**, with an alias called `protegido`, and said nothing. After `como`, `publico`, `protegido` and `privado` are now always the keyword; an import with one of those names (`usar App\X como Privado;`) is a syntax error. If a project uses these words in a `usar T { … }`, compile it again and check who calls those methods.
+- The cases of an enum may be words of the vocabulary: `caso Novo;`. It compiled to `case new;`: code that wrote `Estado::new` must write `Estado::Novo`.
+
+### Changed
+- A test writes the code of PHPUnit and PHP-Parser with the Portuguese words and checks that it compiles back to the same PHP.
+
 ## [0.1.1] — 2026-12-12
 
 ### Fixed
