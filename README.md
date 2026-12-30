@@ -50,7 +50,7 @@ vendor/bin/lphp hook                        # instala o pre-commit
 - O compilador lê o `.lphp` com o tokenizer do próprio PHP (`token_get_all`) e troca só as palavras portuguesas pela palavra-chave do PHP. Strings, comentários, heredocs e palavras-chave inglesas ficam intactos — o inglês continua válido dentro de um `.lphp`.
 - **Nenhuma linha muda de sítio:** os erros do PHP, o PHPStan e o Xdebug apontam para a mesma linha do `.lphp`. As mensagens de compilação usam as palavras escritas (`unexpected token "retornar", expecting "funcao"`).
 - Maiúsculas e acentos não contam: `senão`, `SENAO` e `senao` são a mesma palavra.
-- **Nunca se traduz** depois de `->`, `?->`, `::` ou `como`, antes de `::` (um nome de classe — exceto `estatico::`, que é `static::`), como nome declarado por `funcao`, `constante`, `classe`… como caso de um `enum` (`caso Novo;`), nem como argumento nomeado (`f(novo: 1)`).
+- **Nunca se traduz** depois de `->`, `?->`, `::` ou `como` (exceto `publico`, `protegido` e `privado`: `usar T { f como protegido; }`), antes de `::` (um nome de classe — exceto `estatico::`, que é `static::`), como nome declarado por `funcao`, `constante`, `classe`…, como caso de um `enum` (`caso Novo;`), nem como argumento nomeado (`f(novo: 1)`).
 - As palavras do vocabulário passam a ser **reservadas** dentro de um `.lphp`.
 
 ## Vocabulário

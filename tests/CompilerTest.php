@@ -111,6 +111,21 @@ LPHP);
         $this->assertStringContainsString('class Estende extends B {}', $this->compile("<?php\nclasse Estende estende B {}"));
     }
 
+    /** Taken as an alias, "como protegido" would leave the method public. */
+    public function test_a_trait_method_changes_its_visibility(): void
+    {
+        foreach (['publico' => 'public', 'Protegido' => 'protected', 'privado' => 'private'] as $word => $keyword) {
+            $php = $this->compile("<?php\nclasse A { usar T { segredo como {$word}; T::outro como {$word} novo; } }");
+            $this->assertStringContainsString("use T { segredo as {$keyword}; T::outro as {$keyword} novo; }", $php);
+        }
+        eval(substr($this->compile("<?php\ntrait LphpT { publico funcao segredo() {} }\nclasse LphpA { usar LphpT { segredo como protegido; } }"), 5));
+        $this->assertTrue((new \ReflectionMethod('LphpA', 'segredo'))->isProtected());
+        $this->assertFalse(method_exists('LphpA', 'protegido'));
+
+        $this->expectException(CompileError::class); // seen, not silent
+        $this->compile("<?php\nusar App\\X como Privado;");
+    }
+
     public function test_a_keyword_after_a_member_with_the_name_of_a_keyword(): void
     {
         $php = $this->compile("<?php\nse (\$no->class instanciade Nome) {}\nparacada (\$a->as como \$b) {}\n\$c = \$d->function ?? novo E();\nescrever F::class; retornar;");
@@ -118,6 +133,7 @@ LPHP);
         $this->assertStringContainsString('foreach ($a->as as $b)', $php);
         $this->assertStringContainsString('$d->function ?? new E()', $php);
         $this->assertStringContainsString('echo F::class; return;', $php);
+        $this->assertStringContainsString('as static::$x)', $this->compile("<?php\nparacada (\$a como estatico::\$x) {}"));
     }
 
     public function test_the_cases_of_an_enum_may_be_words_of_the_vocabulary(): void
